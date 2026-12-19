@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Khánh Mai - Đại Chiến Thủy Quái</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; user-select: none; }
+    body { background: #0b1120; color: #f8fafc; display: flex; flex-direction: column; min-height: 100vh; }
+
+    /* Giao diện Trang Web Khánh Mai */
+    header {
+      background: linear-gradient(90deg, #1e293b, #0f172a);
+      border-bottom: 2px solid #f59e0b;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .logo { font-size: 24px; font-weight: 800; color: #fbbf24; letter-spacing: 1px; }
+    .header-info { font-size: 14px; color: #94a3b8; }
+
+    main { flex: 1; max-width: 1280px; width: 100%; margin: 16px auto; padding: 0 12px; display: flex; flex-direction: column; align-items: center; }
+
+    /* Khung Game */
+    #game-container {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 78vh;
+      background: #020617;
+      border: 3px solid #334155;
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+    }
+    #game-container.landscape-forced {
+      position: fixed !important;
+      top: 50% !important; left: 50% !important;
+      width: 100vh !important; height: 100vw !important;
+      max-height: none !important;
+      transform: translate(-50%, -50%) rotate(90deg);
+      z-index: 9999; border: none; border-radius: 0;
+    }
+    #game-container:fullscreen {
+      width: 100vw; height: 100vh; max-height: none; border: none; border-radius: 0;
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+
+    /* Thanh trạng thái trên cùng trong game */
+    .hud-top {
+      position: absolute; top: 10px; left: 10px; right: 10px;
+      display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none;
+    }
+    .stats-box {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid #475569;
+      padding: 6px 12px; border-radius: 8px; pointer-events: auto;
+    }
+    .coins { color: #fbbf24; font-weight: 800; font-size: 16px; }
+    .rage-bar-wrap { width: 140px; height: 10px; background: #1e293b; border-radius: 5px; margin-top: 5px; overflow: hidden; border: 1px solid #64748b; }
+    .rage-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #f97316, #ef4444, #eab308); transition: width 0.2s; }
+
+    /* Thanh máu Boss/Cá */
+    .boss-hud {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid #ef4444;
+      padding: 6px 14px; border-radius: 8px; text-align: center; min-width: 240px;
+    }
+    .boss-name { font-weight: 800; font-size: 14px; color: #fca5a5; margin-bottom: 4px; }
+    .hp-bar-wrap { width: 100%; height: 12px; background: #450a0a; border-radius: 6px; overflow: hidden; }
+    .hp-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #f87171); transition: width 0.15s; }
+
+    /* Nút tiện ích góc phải */
+    .sys-btns { display: flex; gap: 6px; pointer-events: auto; }
+    .sys-btn {
+      background: rgba(30, 41, 59, 0.9); color: #f8fafc; border: 1px solid #64748b;
+      padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .sys-btn:hover { background: #334155; border-color: #fbbf24; }
+
+    /* Bảng điều khiển dưới cùng */
+    .hud-bottom {
+      position: absolute; bottom: 10px; left: 10px; right: 10px;
+      display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none;
+    }
+    .move-controls { display: flex; gap: 8px; pointer-events: auto; }
+    .move-btn {
+      width: 48px; height: 48px; border-radius: 50%; background: rgba(30, 41, 59, 0.85);
+      border: 2px solid #94a3b8; color: white; font-size: 20px; font-weight: bold; cursor: pointer;
+    }
+    .move-btn:active { background: #f59e0b; color: #0f172a; }
+
+    .skill-controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; pointer-events: auto; max-width: 72%; }
+    .skill-btn {
+      position: relative; background: linear-gradient(180deg, #1e293b, #0f172a);
+      border: 2px solid #38bdf8; color: #f8fafc; padding: 8px 10px; border-radius: 8px;
+      font-size: 11px; font-weight: 700; cursor: pointer; overflow: hidden; min-width: 74px; text-align: center;
+    }
+    .skill-btn.basic { border-color: #fbbf24; background: linear-gradient(180deg, #78350f, #451a03); }
+    .skill-btn.ulti { border-color: #f43f5e; background: linear-gradient(180deg, #881337, #4c0519); animation: pulse 1s infinite; }
+    .skill-btn.locked { display: none; }
+    .skill-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .cd-overlay {
+      position: absolute; inset: 0; background: rgba(0,0,0,0.75);
+      display: flex; align-items: center; justify-content: center; font-size: 14px; color: #fbbf24;
+    }
+
+    /* Nút tương tác sạp trên bờ */
+    .stall-action {
+      position: absolute; top: 55%; left: 20%; transform: translate(-50%, -50%);
+      background: #f59e0b; color: #0f172a; border: 2px solid #fef08a;
+      padding: 8px 14px; border-radius: 8px; font-weight: 800; font-size: 13px;
+      cursor: pointer; display: none; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.5);
+    }
+
+    /* Cửa sổ Sạp Mua Chiêu */
+    .shop-modal {
+      position: absolute; inset: 0; background: rgba(2, 6, 23, 0.88);
+      display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 20; padding: 16px;
+    }
+    .shop-card {
+      background: #1e293b; border: 2px solid #fbbf24; border-radius: 12px;
+      padding: 18px; max-width: 420px; width: 100%;
+    }
+    .shop-item {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #0f172a; padding: 10px; border-radius: 8px; margin-top: 10px; border: 1px solid #334155;
+    }
+    .buy-btn {
+      background: #10b981; color: #022c22; border: none; padding: 6px 12px;
+      border-radius: 6px; font-weight: 800; cursor: pointer;
+    }
+    .buy-btn:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
+
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+    .guide { max-width: 1280px; width: 100%; margin-top: 12px; background: #1e293b; padding: 14px; border-radius: 8px; font-size: 13px; color: #cbd5e1; line-height: 1.6; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⚡ TRANG WEB KHÁNH MAI</div>
+  <div class="header-info">Cổng Game Câu Cá Chiến Đấu</div>
+</header>
+
+<main>
+  <div id="game-container">
+    <canvas id="gameCanvas" width="1280" height="720"></canvas>
+
+    <!-- HUD Trên -->
+    <div class="hud-top">
+      <div class="stats-box">
+        <div class="coins">💰 Xu: <span id="coinText">0</span></div>
+        <div style="font-size: 11px; color: #fca5a5; margin-top: 2px;">🔥 Nộ Khí: <span id="rageText">0</span>%</div>
+        <div class="rage-bar-wrap"><div class="rage-bar-fill" id="rageFill"></div></div>
+      </div>
+
+      <div class="boss-hud">
+        <div class="boss-name" id="fishName">Cá Chép Tinh</div>
+        <div class="hp-bar-wrap"><div class="hp-bar-fill" id="hpFill"></div></div>
+        <div style="font-size: 11px; color: #e2e8f0; margin-top: 2px;"><span id="hpText">5000</span> / <span id="maxHpText">5000</span> HP</div>
+      </div>
+
+      <div class="sys-btns">
+        <button class="sys-btn" onclick="saveGame()">💾 Lưu</button>
+        <button class="sys-btn" onclick="toggleLandscape()">📱 Xoay Ngang</button>
+        <button class="sys-btn" onclick="toggleFullscreen()">⛶ Toàn Màn Hình</button>
+      </div>
+    </div>
+
+    <!-- Nút tương tác sạp trên bờ -->
+    <button class="stall-action" id="sellBtn" onclick="sellCaughtFish()">💰 Bán Cá Nhận Xu</button>
+    <button class="stall-action" id="shopBtn" onclick="openShop()">📜 Mở Sạp Mua Chiêu</button>
+
+    <!-- Sạp Mua Chiêu Modal -->
+    <div class="shop-modal" id="shopModal">
+      <div class="shop-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="color:#fbbf24;">🏮 SẠP BÍ KÍP TUYỆT KỸ</h3>
+          <button class="sys-btn" onclick="closeShop()">✖ Đóng</button>
+        </div>
+        <div class="shop-item">
+          <div>
+            <div style="font-weight:800; color:#38bdf8;">☯ Thái Cực (40.000 Dame)</div>
+            <div style="font-size:11px; color:#94a3b8;">Bát Quái xoay 300 vòng sau lưng rồi giáng đòn hủy diệt.</div>
+          </div>
+          <button class="buy-btn" id="buyThaiCucBtn" onclick="buySkill('thaicuc', 3000)">3.000 Xu</button>
+        </div>
+        <div class="shop-item">
+          <div>
+            <div style="font-weight:800; color:#f43f5e;">⚔️ Vạn Kiếm Quy Tông</div>
+            <div style="font-size:11px; color:#94a3b8;">Triệu hồi mưa thần kiếm khổng lồ trút xuống thủy quái.</div>
+          </div>
+          <button class="buy-btn" id="buyVanKiemBtn" onclick="buySkill('vankiem', 20000)">20.000 Xu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- HUD Dưới -->
+    <div class="hud-bottom">
+      <div class="move-controls">
+        <button class="move-btn" onmousedown="moveDir=-1" onmouseup="moveDir=0" ontouchstart="moveDir=-1" ontouchend="moveDir=0">◀</button>
+        <button class="move-btn" onmousedown="moveDir=1" onmouseup="moveDir=0" ontouchstart="moveDir=1" ontouchend="moveDir=0">▶</button>
+      </div>
+
+      <div class="skill-controls">
+        <button class="skill-btn basic" onclick="castSkill('basic')">🔨 Đập</button>
+        <button class="skill-btn" id="btn-s1" onclick="castSkill('s1')">⚡ Nhất Điếu Khai Thiên<div class="cd-overlay" id="cd-s1" style="display:none"></div></button>
+        <button class="skill-btn" id="btn-s2" onclick="castSkill('s2')">🌀 Phi Thiên Vô Cực<div class="cd-overlay" id="cd-s2" style="display:none"></div></button>
+# Kh-nh-mai
